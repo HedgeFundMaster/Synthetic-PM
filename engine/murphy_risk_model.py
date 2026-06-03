@@ -53,13 +53,25 @@ def plot_murphy_simulations(
     simulated_paths: pd.DataFrame,
     n_show: int = 100,
     figsize: tuple = (12, 6),
+    save_path: str = "data/murphy_simulations.png",
+    show: bool = False,
 ) -> None:
-    """Plot a subset of simulation paths."""
+    """Plot a subset of simulation paths.
+
+    Saves to `save_path` so the plot is produced in headless/script runs
+    (previously this blocked on plt.show() and produced nothing when run
+    non-interactively). Set show=True to also open an interactive window.
+    """
     plt.figure(figsize=figsize)
     for i in range(min(n_show, simulated_paths.shape[1])):
         plt.plot(simulated_paths.iloc[:, i], alpha=0.1, color="blue")
     plt.title(f"{simulated_paths.shape[1]} Murphy Simulations")
     plt.xlabel("Days")
     plt.ylabel("Portfolio Value")
-    plt.show()
+    if save_path:
+        plt.savefig(save_path, dpi=120, bbox_inches="tight")
+        print(f"✅ Saved simulation plot to {save_path}")
+    if show:
+        plt.show()
+    plt.close()
 
