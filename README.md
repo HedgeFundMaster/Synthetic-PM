@@ -123,10 +123,42 @@ My model does not reject EMH. It finds alpha where EMH is weakest*, in how histo
 | Level       | Description                                  | Status         |
 | ----------- | -------------------------------------------- | -------------- |
 | 🟩 Level 1  | Basic model, optimizer, metrics, Murphy risk | ✅ Complete     |
-| 🟨 Level 2  | Regime classifier, historical overlays       | 🚧 In Progress |
+| 🟨 Level 2  | Regime classifier, historical overlays       | 🚧 Scaffolded — rules drafted, needs real macro data + calibration |
 | 🟧 Level 3  | Publishable alpha thesis, narrative signals  | 🔜 Upcoming    |
 | 🟥 Level 4  | Execution simulation, portfolio dashboard    | 🔒 Future      |
 | 🏋️ Level ∞ | Brendan’s branded framework                  | 🔭 Your legacy |
+
+---
+
+## ▶️ Running the model
+
+The whole chain runs from the repo root with one command (use the project venv):
+
+```bash
+# Level 1: optimize → drawdown → metrics
+python engine/run_pipeline.py
+
+# add Monte Carlo Murphy risk
+python engine/run_pipeline.py --murphy
+
+# add the Level 2 regime overlay (bootstraps a SYNTHETIC macro placeholder if needed)
+python engine/run_pipeline.py --overlay
+
+# everything, including a fresh data pull
+python engine/run_pipeline.py --all
+```
+
+### Level 2 — regime framework (current work)
+
+| Module | Role |
+| ------ | ---- |
+| `engine/regime_classifier.py` | Tags each date with a historical regime archetype (Stagflation, Crisis, TechBubble, Goldilocks, Reflation, Neutral) from macro indicators. |
+| `engine/macro_overlay.py` | Tilts the base max-Sharpe weights by category according to the active regime, then re-caps and renormalizes. |
+
+**Next steps (the real research):**
+1. Wire **real macro data** into `data/macro_indicators.csv` (FRED: `CPIAUCSL`, `UNRATE`, `GDPC1`; CBOE: `VIX`). The classifier currently runs on a synthetic placeholder so the plumbing is testable — *do not draw conclusions from it yet*.
+2. Calibrate `REGIME_TILTS` against historical regime returns instead of priors.
+3. Backtest overlay weights vs. base weights to measure whether the regime lens actually adds risk-adjusted return.
 
 ---
 

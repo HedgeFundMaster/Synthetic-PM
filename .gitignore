@@ -17,5 +17,11 @@ __pycache__/
 data/*.csv
 data/*.db
 
+# Generated plots / artifacts
+data/*.png
+
+# Local Claude Code config
+.claude/
+
 # Secrets
 .env
