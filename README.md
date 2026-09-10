@@ -1,167 +1,107 @@
 # Synthetic-PM
-Synthetic PM Model (SPMM), blending systematic signals with real-world geopolitical/macro insight.
-# Current Thesis 
-Markets are not merely stochastic systems, but  historical artifacts shaped by narratives, institutions, and regime memory. By integrating a historian’s interpretive lens into quantitative modeling, this SPMM seeks to go beyond alpha decay and uncover persistent structural advantages rooted in cyclical and geopolitical pattern recognition.
 
-# 🧠 Synthetic Portfolio Management Model (SPMM): Scientific Method + Strategy Memo
+Synthetic Portfolio Management Model (SPMM) is a research project combining portfolio optimization with historical and macroeconomic interpretation.
 
-Brendan O’Sullivan — July 2025
+The central hypothesis, **Narrative Lag Arbitrage**, is that institutional memory and historical analogies can influence how investors interpret a changing regime. The project asks whether measurable signals based on that idea improve investment outcomes. It has not established a persistent source of alpha.
 
----
+## Current status
 
-## 📍 Project Direction Statement
+The repository contains a runnable research foundation: validated adjusted-price inputs, constrained optimization, historical reporting, stress scenarios, a rules-based regime overlay, and a walk-forward comparison. The regime thresholds and category tilts are research assumptions. They are not calibrated or validated trading signals.
 
-This project will extend beyond August 10th. As I deepen my research, get pushback, and continue to learn, I realize that the real edge in this SPMM lies in **discovering a differentiated signal**—one that fuses historical thinking with systematic modeling. Alpha won’t come from copying quant templates; it will come from interpreting market behavior as **deeply historical**, path-dependent, and narrative-sensitive. That’s the foundation of my edge.
+The reliability update builds on the existing `feature/level2-regime-framework` branch. See [the audit and remaining priorities](docs/AUDIT.md) and [the functional specification](FSD.md).
 
----
+## Setup
 
-## 📊 Scientific Method Framework 
-
-#1. Observation
-
-* Traditional quant models focus on short-term statistical patterns, assuming return distributions are mostly stationary.
-* But market regimes are shaped by history: wars, political cycles, liquidity changes, and policy shifts often follow recognizable trajectories.
-* Investors do not interpret information in a vacuum—they interpret it through *memory* and *historical analogy*.
-
-#  2. Question
-
-> Can incorporating historical regime archetypes and interpretive signals into a quantitative portfolio model enhance robustness and deliver alpha beyond traditional factor-based methods?
-
-### 3. Hypothesis
-
-> If present-day macro and volatility data resemble historically significant regimes, then we can proactively tilt the portfolio to align with historical outcomes. This may yield excess risk-adjusted returns, especially in crisis scenarios or slow-moving regime shifts.
-
-### 4. Background Research
-
-* Quantitative Base (Ongoing):
-
-  * AQR – Alpha Beyond Expected Returns
-  * PyPortfolioOpt, Sharpe optimization
-  * Historical + Structural Thinking (Ongoing):
-
-  * Ray Dalio – *Big Debt Crises*
-  * Fernand Braudel – *Time structures* (event, conjuncture, longue durée)
-  * Kondratiev Waves, Toynbee, Turchin, Napier
-* Behavioral + Narrative Components:
-
-  * Path dependence
-  * Regime memory (e.g., 2008 PTSD)
-  * Cochrane's warning: *"Easy money in finance is a myth—test every edge deeply."*
-
-#5. Methodology
-
-# a. Data Layer
-
-* `price_data.csv`, `macro_indicators.csv`, `optimized_weights.csv`
-* Future: real-time data via Polygon or Alpaca
-
-# b. Quant Layer
-
-* Run optimization using PyPortfolioOpt
-* Max Sharpe ratio portfolio under constraints
-* Traditional factors: momentum, volatility, beta
-
-# c. Historical Regime Classification Layer
-
-* Tag environment using rules:
-
-  * “Stagflation”: CPI YoY > 4%, VIX > 25 → overweight real assets
-  * “Tech Bubble”: negative earnings + rapid multiple expansion → cut growth beta
-* Use macro tags to create a "Regime Similarity Index"
-
-#### d. **Macro Overlay Layer**
-
-* Tilt weights based on tagged regimes (via `macro_overlay.py`)
-* Simulate the difference in behavior under different historical analogies
-
-#### e. Risk Testing (Murphy Module)
-
-* Monte Carlo: 5000 paths, 252 days
-* Inject 2% probability tail shocks (e.g., -20%)
-* Visualize fat-tail distributions and regime-resilience
-
-#### f. Evaluation Layer
-
-* Output from `metrics_report.py`
-
-  * Sharpe, Alpha, Max Drawdown, VaR, Skew
-* Compare regime-aware model vs. static model
-
----
-
-# 6. Results
-
-* Compare optimizer with/without historical regime tagging
-* Track changes in tail loss containment, alpha persistence, Sharpe stability
-* Evaluate against EMH blind spots (see below)
-
----
-
-## 🧠 Integrating Efficient Market Hypothesis (EMH)
-
-# 🔍 Why Understanding EMH Sharpens This Model
-
-Fama’s Efficient Market Hypothesis claims:
-
-> “Prices reflect all available information.”
-
-But…
-
-|     EMH Form    |       What It Misses                    |                     My Edge                             |
-| --------------- | --------------------------------------- | ------------------------------------------------------- |
-| Weak            | Can’t explain momentum                  |       You can detect regime transition signals          |
-| Semi-Strong     | Ignores *interpretation* of public info | Investors misread macro context                         |
-| Strong          | Assumes no behavioral distortion        | Fear, memory, and narratives distort capital allocation |
-
-# Conclusion:
-My model does not reject EMH. It finds alpha where EMH is weakest*, in how historical memory, narrative lag, and institutional friction cause markets to misclassify the meaning** of data.
-
----
-
-# 📜 Strategic Roadmap: SPMM Level Progression
-
-| Level       | Description                                  | Status         |
-| ----------- | -------------------------------------------- | -------------- |
-| 🟩 Level 1  | Basic model, optimizer, metrics, Murphy risk | ✅ Complete     |
-| 🟨 Level 2  | Regime classifier, historical overlays       | 🚧 Scaffolded — rules drafted, needs real macro data + calibration |
-| 🟧 Level 3  | Publishable alpha thesis, narrative signals  | 🔜 Upcoming    |
-| 🟥 Level 4  | Execution simulation, portfolio dashboard    | 🔒 Future      |
-| 🏋️ Level ∞ | Brendan’s branded framework                  | 🔭 Your legacy |
-
----
-
-## ▶️ Running the model
-
-The whole chain runs from the repo root with one command (use the project venv):
+Use Python 3.12 or 3.13. Validation was performed on Python 3.12.
 
 ```bash
-# Level 1: optimize → drawdown → metrics
-python engine/run_pipeline.py
-
-# add Monte Carlo Murphy risk
-python engine/run_pipeline.py --murphy
-
-# add the Level 2 regime overlay (bootstraps a SYNTHETIC macro placeholder if needed)
-python engine/run_pipeline.py --overlay
-
-# everything, including a fresh data pull
-python engine/run_pipeline.py --all
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
 ```
 
-### Level 2 — regime framework (current work)
+The numerical core uses NumPy, pandas and SciPy. Matplotlib renders risk charts. yfinance is imported only when live downloads are requested. Tests use Python's standard `unittest` and do not need network access.
 
-| Module | Role |
-| ------ | ---- |
-| `engine/regime_classifier.py` | Tags each date with a historical regime archetype (Stagflation, Crisis, TechBubble, Goldilocks, Reflation, Neutral) from macro indicators. |
-| `engine/macro_overlay.py` | Tilts the base max-Sharpe weights by category according to the active regime, then re-caps and renormalizes. |
+## Try it with synthetic data
 
-**Next steps (the real research):**
-1. Wire **real macro data** into `data/macro_indicators.csv` (FRED: `CPIAUCSL`, `UNRATE`, `GDPC1`; CBOE: `VIX`). The classifier currently runs on a synthetic placeholder so the plumbing is testable — *do not draw conclusions from it yet*.
-2. Calibrate `REGIME_TILTS` against historical regime returns instead of priors.
-3. Backtest overlay weights vs. base weights to measure whether the regime lens actually adds risk-adjusted return.
+```bash
+python -m data.make_demo_data
+python -m engine.run_pipeline --data-dir data/demo --overlay --demo-macro --backtest --murphy --objective min_volatility
+```
 
----
+All prices and macro inputs in this demo are synthetic. The explicit minimum-variance objective lets the demonstration run even in windows with no positive estimated excess return. The demo generator refuses to overwrite an existing price or macro file.
 
-# 🧠 Working Thesis
+## Use actual adjusted prices
 
-> Markets are efficient at processing data but inefficient at interpreting history. The Synthetic PMM exploits this gap by fusing quant logic with regime-aware historical mapping, creating a system designed not to predict the future, but to better understand when the past is repeating itself in rhyme.
+Put one ticker per line, without a header, in `data/tickers.csv`. Include SPY as the comparison benchmark and at least five other assets for the default 20% position cap. The benchmark is excluded from portfolio optimization. `examples/tickers.csv` illustrates the existing overlay's ticker mapping; it is not an investment recommendation.
+
+```bash
+cp examples/tickers.csv data/tickers.csv
+python -m engine.run_pipeline --fetch --backtest
+```
+
+Downloads start at 2020-01-01 by default and end before today's date. Set `--start` and `--end` to change the interval. Existing price files can be used without `--fetch`:
+
+```bash
+python -m engine.run_pipeline --backtest --lookback 252 --rebalance-every 21 --cost-bps 10
+```
+
+The maximum-Sharpe objective fails explicitly if no capped portfolio has positive estimated excess return. Use `--objective min_volatility` only when that is the intended strategy; the pipeline never silently changes objectives. Set `--risk-free-rate 0.04` for a 4% effective annual rate. The default zero rate is a modeling assumption, not a statement about current interest rates.
+
+All scripts also support direct invocation, such as `python engine/run_pipeline.py`. Defaults resolve from the repository directory. A supplied `--data-dir` is resolved from the caller's current directory.
+
+## Add macro inputs
+
+Supply `data/macro_indicators.csv` with this schema:
+
+| Column | Meaning |
+| --- | --- |
+| Date | Snapshot observation date, sorted and unique |
+| CPI_YoY | Headline CPI year-over-year change, in percentage points |
+| VIX | VIX index level |
+| GROWTH | Real GDP year-over-year growth, in percentage points; use a consistent definition |
+| UNEMP | Unemployment rate, in percentage points |
+| AvailableAt | Date when every value in the snapshot was available to an investor |
+| Source | Provenance for the snapshot, or exactly `synthetic` for generated fixtures |
+
+Use a new snapshot when information becomes available. Do not assign revised GDP or CPI history to its original observation date and call it historical knowledge. Availability dates must be unique, sorted, and no earlier than the observation date. The code enforces timing and required provenance fields; it cannot independently verify a claimed source or historical vintage.
+
+```bash
+python -m engine.run_pipeline --overlay --backtest --murphy
+```
+
+Missing macro data stops an overlay run. Creating or using synthetic macro data requires `--demo-macro`; `--all` does not enable it. Unlabeled files from the earlier automatic bootstrap must be identified and replaced or explicitly labeled before use. Avoid interpreting the current `TechBubble` tag as evidence of a bubble: its rule is only a macro proxy and contains no valuation data.
+
+Unknown tickers receive a neutral multiplier. All category mappings and tilts in `engine/macro_overlay.py` remain provisional. Five positive holdings at a 20% cap must each weigh 20%, so a sector tilt cannot change that portfolio without expanding its supported holdings or changing constraints.
+
+## Read the results correctly
+
+| Output | Interpretation |
+| --- | --- |
+| `metrics_summary.csv`, `portfolio_drawdown.csv` | Static replay of the latest base weights through the supplied history; assumes daily rebalancing, before costs |
+| `overlay_metrics_summary.csv`, `overlay_portfolio_drawdown.csv` | Same static replay with the latest known regime weights; not a historical regime strategy test |
+| `optimized_weights.csv`, `overlay_weights.csv` | Current fitted target weights with full precision |
+| `walk_forward_summary.csv` | Comparison of Base, EqualWeight, Benchmark and optional Overlay on identical test dates |
+| `walk_forward_returns.csv` | Daily returns after modeled trading costs for the strategies |
+| `walk_forward_weights.csv` | Every target with its signal, execution and first-return dates |
+| `walk_forward_costs.csv` | Gross traded notional and cost fractions |
+| `walk_forward_assumptions.json` | Parameters, universe, date window, timing and limitations |
+| `base_stress/`, `overlay_stress/` | Stress metrics, assumptions and PNG charts for the actual weighted portfolios |
+
+Walk-forward timing is deliberately explicit: fit through close **t**, execute at close **t+1**, and first earn the return from **t+1 to t+2**. Shares are held between rebalances, so weights drift. The 20% limit applies to target weights, not continuous exposure. Costs are charged on gross risky-asset purchases plus sales, including initial entry. Ten basis points means 0.1% per unit of gross notional traded. The buy-and-hold benchmark has no modeled costs. No final liquidation cost, taxes, market impact, financing, or bid/ask model is included.
+
+Sharpe uses the arithmetic mean of daily excess returns divided by daily sample volatility, annualized by the square root of 252. CAGR is reported separately. Alpha is the excess-return regression intercept, annualized by multiplying by 252. Missing/constant benchmarks produce no meaningful regression estimate; there is no substitute equal-weight benchmark. Historical drawdown includes initial capital.
+
+Murphy's default shock probability is **2% each trading day**, with a -20% additive shock: 5.04 expected shocks per 252-day path and approximately 99.4% probability of at least one. This is a severe scenario, not a calibrated forecast. The simulation includes day zero plus the requested number of returns. VaR and expected shortfall are signed losses relative to initial capital; a negative value means a gain at that quantile. Worst drawdown is a positive fraction of each path's own peak.
+
+## Research priorities
+
+1. Connect and verify release-aware macro history and historical vintages.
+2. Define a measurable narrative-lag signal and specify what would falsify it.
+3. Freeze hypotheses, thresholds and the universe before testing an untouched period.
+4. Compare against simpler explanations: equal weighting, standard factors and benchmark exposure, after costs.
+5. Evaluate survivorship, delistings, regime stability, turnover, parameter sensitivity and realistic trading assumptions.
+6. Consider probabilistic regimes, confidence calibration and position sizing only after a signal survives those tests.
+
+There is no HMM/GMM, Kelly sizing, live execution, Black-Litterman implementation, or dashboard in this branch. Those are future work, not completed modules.
