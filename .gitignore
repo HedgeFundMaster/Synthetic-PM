@@ -25,3 +25,9 @@ data/*.png
 
 # Secrets
 .env
+
+# Generated research artifacts, including nested demo/stress directories
+data/**/*.csv
+data/**/*.json
+data/**/*.png
+data/**/SYNTHETIC_DATA.txt

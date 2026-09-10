@@ -1,105 +1,76 @@
-#!/usr/bin/env python3
+"""Historical portfolio replay. Use walk_forward for evaluation on unseen returns."""
 
 import argparse
-import logging
+from pathlib import Path
+import sys
 
-import pandas as pd
 import numpy as np
+import pandas as pd
 
-from murphy_risk_model import simulate_murphy_risk, murphy_summary_stats, plot_murphy_simulations
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-
-def setup_logger() -> None:
-    """Configure root logger for consistent formatting."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)-8s %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
-    )
+from engine.analytics import drawdown_series, summarize_returns
+from engine.data_utils import DATA_DIR, load_weights, portfolio_returns, read_frame, save_csv
 
 
-def load_data(returns_path: str, weights_path: str, drawdown_path: str):
-    """
-    Load and align returns, weights, and drawdown series.
-    Returns:
-        rets (DataFrame), weights (Series), drawdown (Series)
-    """
-    rets = pd.read_csv(returns_path, index_col=0, parse_dates=True)
-    w_df = pd.read_csv(weights_path, index_col=0, header=None)
-    weights = w_df.iloc[:, 0]
-    dd = pd.read_csv(drawdown_path, index_col=0, parse_dates=True).iloc[:, 0]
-    common = rets.columns.intersection(weights.index)
-    return rets[common], weights.loc[common], dd
+def load_data(returns_path, weights_path, drawdown_path=None):
+    returns = read_frame(returns_path, "returns")
+    weights = load_weights(weights_path)
+    computed = drawdown_series(portfolio_returns(returns, weights))
+    if drawdown_path is not None:
+        supplied = read_frame(drawdown_path, "drawdown").iloc[:, 0]
+        if not supplied.index.equals(computed.index) or not np.allclose(supplied, computed):
+            raise ValueError("Drawdown CSV does not match these weights and returns")
+    return returns, weights, computed
 
 
-def compute_metrics(rets: pd.DataFrame, weights: pd.Series, drawdown: pd.Series) -> dict:
-    """
-    Compute portfolio analytics: return, vol, Sharpe, beta, alpha, max drawdown.
-    """
-    port_ret = rets.dot(weights)
-    # Annualized return & vol
-    ann_ret = (1 + port_ret).prod() ** (252 / len(port_ret)) - 1
-    ann_vol = port_ret.std() * np.sqrt(252)
-    sharpe = ann_ret / ann_vol
-    # Beta & alpha via numpy.polyfit
-    bench = rets['SPY'] if 'SPY' in rets.columns else rets.mean(axis=1)
-    df = pd.concat([port_ret.rename('Portfolio'), bench.rename('Benchmark')], axis=1).dropna()
-    beta, alpha_daily = np.polyfit(df['Benchmark'], df['Portfolio'], 1)
-    alpha_ann = alpha_daily * 252
-    max_dd = drawdown.min()
-    return {
-        'Annualized Return': ann_ret,
-        'Annualized Volatility': ann_vol,
-        'Sharpe Ratio': sharpe,
-        'Beta': beta,
-        'Daily Alpha': alpha_daily,
-        'Annual Alpha': alpha_ann,
-        'Max Drawdown': max_dd
-    }
+def compute_metrics(rets, weights, drawdown=None, *, benchmark=None, risk_free_rate=0.0):
+    port = portfolio_returns(rets, weights)
+    actual = drawdown_series(port)
+    if drawdown is not None and (not drawdown.index.equals(actual.index)
+                                or not np.allclose(drawdown, actual)):
+        raise ValueError("Drawdown does not match the supplied portfolio")
+    if benchmark is None and "SPY" in rets.columns:
+        benchmark = rets["SPY"]
+    return summarize_returns(port, benchmark, risk_free_rate)
 
 
-def save_metrics(metrics: dict, output_path: str) -> None:
-    df = pd.DataFrame.from_dict(metrics, orient='index', columns=['Value'])
-    df.to_csv(output_path)
-    logging.info(f"Metrics saved to {output_path}")
+def save_metrics(metrics, output_path):
+    save_csv(pd.Series(metrics, name="Value"), output_path)
 
 
-def run_murphy(port_ret: pd.Series) -> None:
-    logging.info("Running Murphy Monte Carlo Simulation...")
+def run_murphy(port_ret, output_dir=DATA_DIR):
+    from engine.murphy_risk_model import simulate_murphy_risk, murphy_summary_stats, plot_murphy_simulations
     sims = simulate_murphy_risk(port_ret)
-    plot_murphy_simulations(sims)
-    stats = murphy_summary_stats(sims)
-    for k, v in stats.items():
-        logging.info(f"Murphy {k}: {v:.4f}")
-    pd.DataFrame.from_dict(stats, orient='index', columns=['Value']).to_csv('data/murphy_summary.csv')
-    logging.info("Murphy metrics saved to data/murphy_summary.csv")
+    output_dir = Path(output_dir)
+    plot_murphy_simulations(sims, save_path=output_dir / "murphy_simulations.png")
+    save_metrics(murphy_summary_stats(sims), output_dir / "murphy_summary.csv")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Portfolio metrics report")
-    parser.add_argument('--returns', default='data/simple_returns.csv', help='Path to returns CSV')
-    parser.add_argument('--weights', default='data/optimized_weights.csv', help='Path to weights CSV')
-    parser.add_argument('--drawdown', default='data/portfolio_drawdown.csv', help='Path to drawdown CSV')
-    parser.add_argument('--output', default='data/metrics_summary.csv', help='Output CSV for metrics')
-    parser.add_argument('--murphy', action='store_true', help='Run Monte Carlo Murphy Risk Simulation')
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--returns", default=DATA_DIR / "simple_returns.csv")
+    parser.add_argument("--weights", default=DATA_DIR / "optimized_weights.csv")
+    parser.add_argument("--drawdown", help="Optional drawdown CSV to verify, never a separate source of truth")
+    parser.add_argument("--benchmark", default="SPY")
+    parser.add_argument("--benchmark-returns", help="Optional daily returns CSV containing the benchmark")
+    parser.add_argument("--risk-free-rate", type=float, default=0.0)
+    parser.add_argument("--output", default=DATA_DIR / "metrics_summary.csv")
+    parser.add_argument("--murphy", action="store_true")
     args = parser.parse_args()
-
-    setup_logger()
-    logging.info("Metrics report started")
-
-    rets, weights, drawdown = load_data(args.returns, args.weights, args.drawdown)
-    metrics = compute_metrics(rets, weights, drawdown)
-    for k, v in metrics.items():
-        logging.info(f"{k}: {v:.4f}")
+    returns, weights, drawdown = load_data(args.returns, args.weights, args.drawdown)
+    benchmark_data = read_frame(args.benchmark_returns) if args.benchmark_returns else returns
+    if args.benchmark not in benchmark_data:
+        raise ValueError(f"Benchmark {args.benchmark} missing; supply --benchmark-returns")
+    metrics = compute_metrics(returns, weights, drawdown,
+                              benchmark=benchmark_data[args.benchmark], risk_free_rate=args.risk_free_rate)
     save_metrics(metrics, args.output)
-
+    print("STATIC HISTORICAL REPLAY: constant daily weights, before costs; not an out-of-sample backtest.")
+    print(pd.Series(metrics).to_string())
     if args.murphy:
-        port_ret = rets.dot(weights)
-        run_murphy(port_ret)
+        run_murphy(portfolio_returns(returns, weights), Path(args.output).parent)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
-
-
-

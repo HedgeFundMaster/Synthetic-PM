@@ -1,45 +1,41 @@
+"""Asset alpha/beta using a supplied, dated benchmark series."""
+
+import argparse
+from pathlib import Path
+import sys
+
 import pandas as pd
-import yfinance as yf
-import os
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from engine.analytics import summarize_returns
+from engine.data_utils import DATA_DIR, read_frame, save_csv
+
 
 def main():
-
-    rets = pd.read_csv('data/simple_returns.csv', index_col=0, parse_dates=True)
-    print("Loaded simple_returns.csv with shape", rets.shape)
-
-
-    bench_prices = yf.download(
-        "SPY",
-        start="2020-01-01",
-        end="2024-01-01",
-        interval="1d",
-        auto_adjust=True
-    )["Close"] # type: ignore
-    bench = bench_prices.pct_change().dropna()
-    bench.name = "SPY"  
-    print("Fetched SPY returns with length", len(bench))
-
-
-    df = rets.join(bench, how="inner")
-    print("Merged data shape:", df.shape)
-
-
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--returns", default=DATA_DIR / "simple_returns.csv")
+    parser.add_argument("--benchmark", default="SPY")
+    parser.add_argument("--benchmark-returns")
+    parser.add_argument("--risk-free-rate", type=float, default=0.0)
+    parser.add_argument("--output", default=DATA_DIR / "asset_alpha_beta.csv")
+    args = parser.parse_args()
+    returns = read_frame(args.returns)
+    source = read_frame(args.benchmark_returns) if args.benchmark_returns else returns
+    if args.benchmark not in source:
+        raise ValueError(f"Missing benchmark {args.benchmark}; supply --benchmark-returns")
     results = {}
-    var_bench  = df["SPY"].var()
-    mean_bench = df["SPY"].mean()
+    for ticker in returns:
+        metrics = summarize_returns(returns[ticker], source[args.benchmark], args.risk_free_rate)
+        results[ticker] = {"beta": metrics["Beta"], "alpha_daily": metrics["Daily Alpha"],
+                           "alpha_annual": metrics["Annual Alpha"],
+                           "observations": metrics["Benchmark Observations"]}
+    report = pd.DataFrame.from_dict(results, orient="index")
+    report.index.name = "Ticker"
+    save_csv(report, args.output)
+    print(report.to_string())
 
-    for col in rets.columns:
-        cov   = df[col].cov(df["SPY"])
-        beta  = cov / var_bench # type: ignore
-        alpha = df[col].mean() - beta * mean_bench
-        results[col] = {"beta": beta, "alpha": alpha}
-
-    metrics = pd.DataFrame(results).T
-    metrics.index.name = "Ticker"
-
-
-    metrics.to_csv("data/asset_alpha_beta.csv")
-    print("\nAsset β & α:\n", metrics)
 
 if __name__ == "__main__":
     main()

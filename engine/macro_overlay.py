@@ -32,11 +32,16 @@ TODO (Level 2 research):
 """
 
 import argparse
+from pathlib import Path
+import sys
 
-import numpy as np
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import pandas as pd
 
-from regime_classifier import Regime, latest_regime
+from engine.regime_classifier import Regime, REGIMES, latest_regime
+from engine.data_utils import DATA_DIR, capped_weights, load_weights, save_csv, validate_weights
 
 
 # ---------------------------------------------------------------------------
@@ -95,51 +100,41 @@ def apply_overlay(
     regime: str,
     max_weight: float = 0.20,
 ) -> pd.Series:
-    """
-    Tilt `base_weights` for the given regime and return renormalized weights.
-
-    Steps: multiply by category tilt -> cap at max_weight -> renormalize to 1.
-    The cap then renormalize is iterated a few times so the final vector both
-    sums to 1 and respects the cap (mirrors the optimizer's constraints).
-    """
-    tilts = REGIME_TILTS.get(regime, REGIME_TILTS[Regime.NEUTRAL])
-
-    mult = base_weights.index.map(
-        lambda tk: tilts.get(TICKER_CATEGORY.get(tk, ""), 1.0)
+    """Tilt by category and redistribute capped excess without losing portfolio mass."""
+    base_weights = validate_weights(base_weights, max_weight=max_weight)
+    if regime not in REGIME_TILTS:
+        raise ValueError(f"Unknown regime: {regime}")
+    tilts = REGIME_TILTS[regime]
+    multipliers = pd.Series(
+        [tilts.get(TICKER_CATEGORY.get(ticker, ""), 1.0) for ticker in base_weights.index],
+        index=base_weights.index,
     )
-    w = base_weights * pd.Series(mult, index=base_weights.index)
-    w = w.clip(lower=0.0)
-
-    # Iteratively enforce sum==1 and the per-name cap.
-    for _ in range(10):
-        w = w / w.sum()
-        if (w <= max_weight + 1e-9).all():
-            break
-        w = w.clip(upper=max_weight)
-    return w.round(5)
+    return capped_weights(base_weights * multipliers, max_weight)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Apply regime overlay to weights")
-    parser.add_argument("--weights", default="data/optimized_weights.csv",
+    parser.add_argument("--weights", default=DATA_DIR / "optimized_weights.csv",
                         help="Base optimizer weights CSV")
-    parser.add_argument("--macro", default="data/macro_indicators.csv",
+    parser.add_argument("--macro", default=DATA_DIR / "macro_indicators.csv",
                         help="Macro indicators CSV (for current regime)")
-    parser.add_argument("--regime", default=None,
+    parser.add_argument("--regime", default=None, choices=REGIMES,
                         help="Force a regime instead of reading macro (e.g. Crisis)")
-    parser.add_argument("--output", default="data/overlay_weights.csv",
+    parser.add_argument("--output", default=DATA_DIR / "overlay_weights.csv",
                         help="Output CSV for tilted weights")
+    parser.add_argument("--max-weight", type=float, default=0.20)
+    parser.add_argument("--as-of", default=None)
     args = parser.parse_args()
 
-    base = pd.read_csv(args.weights, index_col=0).iloc[:, 0].dropna()
+    base = load_weights(args.weights)
 
     if args.regime:
         regime = args.regime
     else:
         macro = pd.read_csv(args.macro, index_col=0, parse_dates=True)
-        regime = latest_regime(macro)
+        regime = latest_regime(macro, as_of=args.as_of)
 
-    tilted = apply_overlay(base, regime)
+    tilted = apply_overlay(base, regime, args.max_weight)
 
     comparison = pd.DataFrame({"base": base, "overlay": tilted}).fillna(0.0)
     comparison["delta"] = comparison["overlay"] - comparison["base"]
@@ -153,7 +148,7 @@ def main():
             print(f"  {tk:<6} [{cat:<10}] {row['base']:.2%} -> {row['overlay']:.2%} "
                   f"({row['delta']:+.2%})")
 
-    tilted.to_csv(args.output, header=["weight"])
+    save_csv(tilted, args.output, header=["weight"])
     print(f"\n✅ Saved overlay weights to {args.output}")
 
 
